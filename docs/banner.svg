@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="t d">
+  <title id="t">Titragraf</title>
+  <desc id="d">Titrálási görbék kiértékelő programja: egy S alakú potenciometriás és egy V alakú konduktometriás görbe, az ekvivalenciapont jelölésével.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f2742"/>
+      <stop offset="1" stop-color="#17406b"/>
+    </linearGradient>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5aa9f0" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#5aa9f0" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="card"><rect width="1200" height="320" rx="22"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1200" height="320" fill="url(#bg)"/>
+
+    <!-- diagram -->
+    <g transform="translate(0,0)">
+      <rect x="640" y="40" width="500" height="240" rx="14" fill="#ffffff" opacity="0.06"/>
+      <g stroke="#ffffff" stroke-opacity="0.10" stroke-width="1">
+        <path d="M680 80H1110M680 130H1110M680 180H1110M680 230H1110"/>
+        <path d="M740 60V250M840 60V250M940 60V250M1040 60V250"/>
+      </g>
+      <g stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" fill="none" stroke-linecap="round">
+        <path d="M680 60V250H1115"/>
+      </g>
+
+      <!-- konduktometria (V alak) -->
+      <path d="M680 98 L874 212 Q884 220 896 208 L1108 92" fill="none" stroke="#ffb35c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M862 205 L914 236 M896 208 L852 232" fill="none" stroke="#ffb35c" stroke-width="1.8" stroke-dasharray="4 5" opacity="0.7"/>
+
+      <!-- potenciometria (S alak) -->
+      <path d="M680 226 C760 222 836 216 866 192 C888 174 888 112 902 96 C920 78 1010 74 1108 70 L1108 250 L680 250 Z" fill="url(#fill)"/>
+      <path d="M680 226 C760 222 836 216 866 192 C888 174 888 112 902 96 C920 78 1010 74 1108 70" fill="none" stroke="#7cc0ff" stroke-width="3.5" stroke-linecap="round"/>
+
+      <!-- ekvivalenciapont -->
+      <path d="M884 250V144" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>
+      <circle cx="884" cy="144" r="7" fill="#0f2742" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="884" y="272" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff">F</text>
+    </g>
+
+    <!-- szöveg -->
+    <g font-family="'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif" fill="#ffffff">
+      <text x="64" y="158" font-size="78" font-weight="800" letter-spacing="-1.5">Titragraf</text>
+      <text x="68" y="204" font-size="22" opacity="0.92">Titrálási görbék kiértékelése</text>
+      <text x="68" y="236" font-size="18" opacity="0.7">Konduktometria  ·  Potenciometria</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Titragraf</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="toolbar" role="toolbar" aria-label="Fő műveletek">
+        <div class="brand">
+          <svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13c3.5 0 4.5-1.2 5.5-4.5S10.5 3.5 14 3"/><circle cx="8" cy="8" r="1.4"/></svg>
+          <span>Titragraf</span>
+        </div>
+        <button id="btn-new" class="primary" title="Új mérés (Ctrl+N)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Új mérés</button>
+        <button id="btn-import" title="Excel- vagy CSV-fájl megnyitása (Ctrl+O), vagy húzd az ablakba"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V3m0 0L5 6m3-3 3 3M3 13h10"/></svg>Excel / CSV megnyitása</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button id="btn-open-project" class="ghost"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg>Projekt megnyitása</button>
+        <button id="btn-save-project" class="ghost" title="Ctrl+S"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h8l2 2v8H3zM5.5 3v3h4V3M5.5 13V9h5v4"/></svg>Projekt mentése</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button id="btn-export-png" class="ghost"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="7" r="1"/><path d="m3 12 3.5-3 2.5 2 2-1.5 2 2.5"/></svg>Diagram (PNG)</button>
+        <button id="btn-export-csv" class="ghost"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M6.5 3v10"/></svg>Adatok (CSV)</button>
+        <span class="spacer"></span>
+        <div class="zoom" id="zoom-box" role="group" aria-label="Nagyítás" hidden>
+          <button id="zoom-out" class="icon-btn" aria-label="Kicsinyítés" title="Kicsinyítés (Ctrl és −)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>
+          <select id="zoom-level" aria-label="Nagyítás mértéke" title="A teljes felület nagyítása (Ctrl és +, Ctrl és −, Ctrl és 0 az alaphelyzethez)"></select>
+          <button id="zoom-in" class="icon-btn" aria-label="Nagyítás" title="Nagyítás (Ctrl és +)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
+        </div>
+        <label class="theme-box" id="theme-box">
+          <span class="theme-label">Téma</span>
+          <select id="theme-select" aria-label="Téma" title="A kinézet kiválasztása. Ha az egyik nem látszik jól a kijelzőn, próbálj másikat."></select>
+        </label>
+      </header>
+
+      <aside class="sidebar" aria-label="Mérések">
+        <h2>Mérések</h2>
+        <div class="list-tools">
+          <button id="btn-vis-same" class="small-btn" title="Kijelöli az összes olyan mérést, amelyik azonos mértékegységű a kiválasztottal, a többit elrejti">Azonos típusúak együtt</button>
+          <button id="btn-vis-one" class="small-btn" title="Csak a kiválasztott mérés látszik">Csak a kijelölt</button>
+        </div>
+        <p id="list-note" class="hint" aria-live="polite"></p>
+        <ul id="list" class="list"></ul>
+        <div id="list-empty">
+          <p class="empty">Még nincs mérés. A betöltött mérések itt jelennek meg, és egy diagramra is kipipálhatod őket.</p>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <section id="welcome" class="welcome" hidden>
+          <div class="welcome-card">
+            <svg class="welcome-ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="5" width="32" height="38" rx="5"/><path d="M16 29c4 0 5-1.5 6.5-5.5S27 17 32 16"/><path d="M16 36h16M16 12h8"/></svg>
+            <h1>Kezdd egy méréssel</h1>
+            <p>Húzd ide az <strong>Excel- (.xlsx) vagy CSV-fájlt</strong>, vagy válaszd ki a gombbal. Elég egyetlen oszlop a mért jelekkel (mV, pH, mS …): a fogyást a sorrendből állítjuk elő, 0, 1, 2 …, a lépésközt a beolvasáskor átállíthatod.</p>
+            <div class="welcome-actions">
+              <button id="btn-import-empty" class="primary big">Fájl kiválasztása</button>
+              <button id="btn-new-empty" class="big">Adatok begépelése</button>
+              <button id="btn-demo" class="ghost big">Példa betöltése</button>
+            </div>
+            <p class="hint">A negatív és pozitív mV-értékek is jók. Tizedesvessző és -pont egyaránt megy.</p>
+          </div>
+        </section>
+        <div class="tabs" role="tablist" aria-label="Nézetek">
+          <button role="tab" data-tab="curve" aria-selected="true">Görbe</button>
+          <button role="tab" data-tab="d1" aria-selected="false">1. derivált</button>
+          <button role="tab" data-tab="d2" aria-selected="false">2. derivált</button>
+          <button role="tab" data-tab="gran" aria-selected="false" hidden>Gran-görbe</button>
+          <button role="tab" data-tab="data" aria-selected="false">Adatok</button>
+          <span class="spacer"></span>
+          <label class="check small"><input type="checkbox" id="chk-points" /> Mérési pontok</label>
+        </div>
+        <div id="chart" class="chart"></div>
+        <div id="compare" class="compare" hidden></div>
+
+        <!-- Adatok fül: szerkeszthető táblázat -->
+        <div id="table-wrap" class="data-pane" hidden>
+          <div class="grid-tools">
+            <span class="hint" id="grid-hint">Gépelj a cellákba (Tab: jobbra, Enter: lefelé), vagy illessz be táblázatot Excelből (Ctrl+V).</span>
+            <span class="spacer"></span>
+            <button id="btn-tidy" class="small-btn" title="Üres sorok törlése, a többi rendezése a fogyás szerint">Rendezés</button>
+            <button id="btn-clear-data" class="small-btn">Minden adat törlése</button>
+          </div>
+          <div class="grid-tools scale-tools">
+            <label class="inline">Fogyás kitöltése 0-tól, adatok száma <input type="text" inputmode="numeric" id="sc-count" class="mini" placeholder="50" /></label>
+            <label class="inline">lépésköz <input type="text" inputmode="decimal" id="sc-step" class="mini" value="1" /></label>
+            <button id="btn-scale" class="small-btn" title="A fogyás oszlopa 0-tól kitöltődik; a már beírt mért jelek a helyükön maradnak">Kitöltés</button>
+          </div>
+          <div class="grid-scroll">
+            <table id="grid" class="grid">
+              <thead>
+                <tr>
+                  <th class="idx">#</th>
+                  <th id="gh-x"></th>
+                  <th id="gh-y"></th>
+                  <th id="gh-p" class="proc">feldolgozott</th>
+                  <th class="act"></th>
+                </tr>
+              </thead>
+              <tbody id="grid-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <p id="stage-note" class="stage-note" hidden></p>
+      </main>
+
+      <aside id="panel" class="panel" aria-label="Kiértékelés">
+        <p id="panel-empty" class="empty">A kiértékelés itt jelenik meg, ha kiválasztasz egy mérést.</p>
+
+        <div id="panel-body" hidden>
+          <section class="result-card" aria-live="polite">
+            <div class="result-label" id="big-label">Ekvivalenciapont</div>
+            <div class="result-value"><span id="big-value">–</span> <span class="result-unit" id="big-unit">cm³</span></div>
+            <div class="result-sub" id="big-sub"></div>
+          </section>
+
+          <section>
+            <h2>Mérés</h2>
+            <label class="row wide"><span>Név</span><input type="text" data-field="name" maxlength="80" /></label>
+            <label class="row wide">
+              <span>Típus</span>
+              <select data-field="mode">
+                <option value="cond">Konduktometria</option>
+                <option value="pot">Potenciometria</option>
+              </select>
+            </label>
+            <div class="axis">
+              <span class="axis-title">Fogyás (vízszintes tengely)</span>
+              <input type="text" data-field="xName" list="dl-xname" maxlength="40" aria-label="A fogyás neve" placeholder="név" />
+              <input type="text" data-field="xUnit" list="dl-xunit" maxlength="16" aria-label="A fogyás mértékegysége" placeholder="egység" />
+            </div>
+            <div class="axis">
+              <span class="axis-title">Mért jel (függőleges tengely)</span>
+              <input type="text" data-field="yName" list="dl-yname" maxlength="40" aria-label="A mért jel neve" placeholder="név" />
+              <input type="text" data-field="yUnit" list="dl-yunit" maxlength="16" aria-label="A mért jel mértékegysége" placeholder="egység" />
+            </div>
+            <p class="hint">A nevek és mértékegységek szabadon átírhatók, a listából is választhatsz. A program nem számol át egységet, csak feliratként használja.</p>
+            <p class="meta" id="meta"></p>
+          </section>
+
+          <section>
+            <details id="info-details">
+              <summary><h2>A mérés adatai</h2><span class="info-sum" id="info-sum"></span></summary>
+              <label class="row wide"><span>A titrálás fajtája</span><input type="text" data-field="info.reaction" list="dl-reaction" maxlength="80" /></label>
+              <label class="row wide"><span>Titrált oldat (minta)</span><input type="text" data-field="info.sample" list="dl-sample" maxlength="80" /></label>
+              <label class="row wide"><span>Mérőoldat</span><input type="text" data-field="info.titrant" list="dl-titrant" maxlength="80" /></label>
+              <label class="row wide"><span>A mérőoldat koncentrációja</span><input type="text" data-field="info.titrantConc" list="dl-conc" maxlength="80" /></label>
+              <label class="row wide"><span>Mérőeszköz, érzékelő</span><input type="text" data-field="info.sensor" list="dl-sensor" maxlength="80" /></label>
+              <label class="row wide"><span>Megjegyzés</span><input type="text" data-field="info.note" maxlength="300" /></label>
+              <p class="hint">Csak leírás, a kiértékelést nem befolyásolja. A projektfájlba és a CSV-be kerül.</p>
+            </details>
+          </section>
+
+          <section>
+            <h2>Előkészítés</h2>
+            <label class="row">
+              <span>Simítás</span>
+              <select data-field="smooth">
+                <option value="0">Ki</option>
+                <option value="5">5 pontos</option>
+                <option value="7">7 pontos</option>
+                <option value="9">9 pontos</option>
+              </select>
+            </label>
+            <label class="row">
+              <span>Kiindulási térfogat (<span data-xunit>cm³</span>)</span>
+              <input type="text" inputmode="decimal" data-field="v0" placeholder="pl. 50" />
+            </label>
+            <div data-for="cond">
+              <label class="check"><input type="checkbox" data-field="dilution" /> Hígítási korrekció</label>
+              <p class="hint" id="dilution-hint" hidden>Add meg a kiindulási térfogatot, különben a korrekció nem hat.</p>
+              <label class="check"><input type="checkbox" data-field="tempOn" /> Hőmérséklet-korrekció 25 °C-ra</label>
+              <div class="pair" id="temp-fields">
+                <label class="row"><span>Hőmérséklet (°C)</span><input type="text" inputmode="decimal" data-field="temp" /></label>
+                <label class="row"><span>α (%/°C)</span><input type="text" inputmode="decimal" data-field="alpha" /></label>
+              </div>
+            </div>
+          </section>
+
+          <section data-for="cond">
+            <h2>Metszéspont</h2>
+            <p class="hint">Két egyenes illesztése a görbe lineáris szakaszaira. Alapból a program keresi a töréspontot.</p>
+            <div class="seg">
+              <span>1. egyenes (<span data-xunit>cm³</span>)</span>
+              <input type="text" inputmode="decimal" data-field="seg1from" aria-label="1. egyenes kezdete" />
+              <input type="text" inputmode="decimal" data-field="seg1to" aria-label="1. egyenes vége" />
+            </div>
+            <div class="seg">
+              <span>2. egyenes (<span data-xunit>cm³</span>)</span>
+              <input type="text" inputmode="decimal" data-field="seg2from" aria-label="2. egyenes kezdete" />
+              <input type="text" inputmode="decimal" data-field="seg2to" aria-label="2. egyenes vége" />
+            </div>
+            <button id="btn-auto-seg" class="small-btn">Automatikus szakaszok</button>
+            <dl class="results" id="res-cond"></dl>
+          </section>
+
+          <section data-for="pot">
+            <h2>Derivált módszerek</h2>
+            <label class="row wide">
+              <span>Az ekvivalenciapontot ebből számolja</span>
+              <select data-field="eqMethod">
+                <option value="second">2. derivált nullpontja</option>
+                <option value="first">1. derivált maximuma</option>
+              </select>
+            </label>
+            <p class="hint">Ez adja a nagy eredménykártya értékét, a görbén a jelölést és a feliratot. A 2. derivált nullpontja pontosabb, az 1. derivált maximuma egy mérési intervallum közepét adja, ezért a lépésköz szab határt a pontosságának. Mindkét érték mindig látszik lent.</p>
+            <dl class="results" id="res-pot"></dl>
+          </section>
+
+          <section data-for="gran">
+            <h2>Gran-módszer</h2>
+            <label class="row">
+              <span>Ág</span>
+              <select data-field="granBranch">
+                <option value="acid">Sav ág</option>
+                <option value="base">Lúg ág</option>
+              </select>
+            </label>
+            <p class="hint">A sav ág az ugrás előtti, a lúg ág az ugrás utáni egyenes szakaszt használja.</p>
+            <label class="row"><span>pKw</span><input type="text" inputmode="decimal" data-field="pKw" /></label>
+            <div class="seg">
+              <span>Szakasz (<span data-xunit>cm³</span>)</span>
+              <input type="text" inputmode="decimal" data-field="granfrom" aria-label="Gran-szakasz kezdete" />
+              <input type="text" inputmode="decimal" data-field="granto" aria-label="Gran-szakasz vége" />
+            </div>
+            <button id="btn-auto-gran" class="small-btn">Automatikus szakasz</button>
+            <dl class="results" id="res-gran"></dl>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <div id="drop-hint" class="drop-hint" aria-hidden="true">
+      <div><strong>Engedd el a fájlt a megnyitáshoz</strong><span>Excel (.xlsx), CSV vagy szöveges fájl</span></div>
+    </div>
+
+    <!-- Új mérés kézi adatbevitellel -->
+    <dialog id="new-dlg" class="setup" aria-labelledby="new-title">
+      <h2 id="new-title">Új mérés</h2>
+      <p class="meta">Válaszd ki, mit és mivel mérsz. A nem kötelező részeket üresen hagyhatod, minden később is átírható. Az adatokat utána táblázatban viheted be, fájl nélkül.</p>
+
+      <label class="row wide"><span>A mérés neve</span><input type="text" id="new-name" maxlength="80" /></label>
+
+      <fieldset class="step">
+        <legend><span class="step-no">1</span> Mérés típusa</legend>
+        <div class="cards" role="radiogroup" aria-label="Mérés típusa">
+          <label class="card">
+            <input type="radio" name="new-mode" value="cond" checked />
+            <span class="card-title">Konduktometria</span>
+            <span class="card-what" data-method="cond-what"></span>
+            <span class="card-how" data-method="cond-how"></span>
+          </label>
+          <label class="card">
+            <input type="radio" name="new-mode" value="pot" />
+            <span class="card-title">Potenciometria</span>
+            <span class="card-what" data-method="pot-what"></span>
+            <span class="card-how" data-method="pot-how"></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="step">
+        <legend><span class="step-no">2</span> Mérőeszköz és mért mennyiség</legend>
+        <label class="row wide"><span>Mérőeszköz, érzékelő <small>(nem kötelező)</small></span><input type="text" id="new-sensor" list="dl-sensor" maxlength="80" placeholder="pl. kombinált üvegelektród" /></label>
+        <div class="field-label" id="new-quantity-label">Mit olvasol le a műszerről?</div>
+        <div class="chips" id="new-quantity" role="group" aria-labelledby="new-quantity-label"></div>
+        <p class="hint" id="new-quantity-hint" aria-live="polite"></p>
+        <div class="dlg-grid">
+          <div class="axis">
+            <span class="axis-title">Vízszintes tengely: a fogyás</span>
+            <input type="text" id="new-xname" list="dl-xname" maxlength="40" aria-label="A fogyás neve" placeholder="név" />
+            <input type="text" id="new-xunit" list="dl-xunit" maxlength="16" aria-label="A fogyás mértékegysége" placeholder="egység" />
+          </div>
+          <div class="axis">
+            <span class="axis-title">Függőleges tengely: a mért jel</span>
+            <input type="text" id="new-yname" list="dl-yname" maxlength="40" aria-label="A mért jel neve" placeholder="név" />
+            <input type="text" id="new-yunit" list="dl-yunit" maxlength="16" aria-label="A mért jel mértékegysége" placeholder="egység" />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="step">
+        <legend><span class="step-no">3</span> A titrálás részletei <small>(nem kötelező)</small></legend>
+        <div class="dlg-grid">
+          <label class="row wide"><span>A titrálás fajtája</span><input type="text" id="new-reaction" list="dl-reaction" maxlength="80" placeholder="pl. sav–bázis" /></label>
+          <label class="row wide"><span>Titrált oldat (minta)</span><input type="text" id="new-sample" list="dl-sample" maxlength="80" placeholder="pl. HCl" /></label>
+          <label class="row wide"><span>Mérőoldat (a bürettából)</span><input type="text" id="new-titrant" list="dl-titrant" maxlength="80" placeholder="pl. NaOH" /></label>
+          <label class="row wide"><span>A mérőoldat koncentrációja</span><input type="text" id="new-conc" list="dl-conc" maxlength="80" placeholder="pl. 0,1 mol/dm³" /></label>
+          <label class="row wide"><span>Minta térfogata (<span data-new-xunit>cm³</span>)</span><input type="text" inputmode="decimal" id="new-v0" placeholder="pl. 50" /></label>
+          <label class="row wide"><span>Megjegyzés</span><input type="text" id="new-note" maxlength="300" placeholder="pl. 2. párhuzamos mérés" /></label>
+        </div>
+        <p class="hint">A minta térfogatát a fogyással azonos egységben add meg. Konduktometriánál ebből számol a program hígítási korrekciót, pH-mérésnél a Gran-módszerhez kell. A többi adat csak leírás: a projektfájlba és a CSV-be kerül.</p>
+      </fieldset>
+
+      <fieldset class="step">
+        <legend><span class="step-no">4</span> Adatok</legend>
+        <div class="dlg-grid">
+          <label class="row wide"><span>Hány adatod van?</span><input type="text" inputmode="numeric" id="new-count" placeholder="pl. 50" /></label>
+          <label class="row wide"><span>Lépésköz (a fogyás egységében)</span><input type="text" inputmode="decimal" id="new-step" value="1" /></label>
+        </div>
+        <p class="hint">Ha megadod, a fogyás oszlopa magától kitöltődik 0-tól: 50 adatnál 0, 1, 2 … 50, vagyis 51 sor, és csak a mért jeleket kell beírnod. Üresen hagyva nem tölt ki semmit. Utólag az Adatok fülön átállítható.</p>
+      </fieldset>
+
+      <div class="dlg-actions">
+        <button id="new-cancel">Mégse</button>
+        <button id="new-ok" class="primary">Létrehozás</button>
+      </div>
+    </dialog>
+
+    <!-- Fájl beolvasása -->
+    <dialog id="imp-dlg" aria-labelledby="imp-title">
+      <h2 id="imp-title">Mérés beolvasása</h2>
+      <p class="meta" id="imp-file"></p>
+      <div class="dlg-grid">
+        <label class="row wide" id="imp-sheet-row" hidden><span>Munkalap</span><select id="imp-sheet"></select></label>
+        <label class="row wide"><span>Név</span><input type="text" id="imp-name" maxlength="80" /></label>
+        <label class="row wide"><span>Mérés típusa</span>
+          <select id="imp-mode">
+            <option value="cond">Konduktometria</option>
+            <option value="pot">Potenciometria</option>
+          </select>
+        </label>
+        <label class="row wide"><span>Fogyás oszlopa</span><select id="imp-x"></select></label>
+        <label class="row wide"><span>Mért jel oszlopa</span><select id="imp-y"></select></label>
+        <div class="axis">
+          <span class="axis-title">Fogyás neve és mértékegysége</span>
+          <input type="text" id="imp-xname" list="dl-xname" maxlength="40" aria-label="A fogyás neve" placeholder="név" />
+          <input type="text" id="imp-xunit" list="dl-xunit" maxlength="16" aria-label="A fogyás mértékegysége" placeholder="egység" />
+        </div>
+        <div class="axis">
+          <span class="axis-title">Mért jel neve és mértékegysége</span>
+          <input type="text" id="imp-yname" list="dl-yname" maxlength="40" aria-label="A mért jel neve" placeholder="név" />
+          <input type="text" id="imp-yunit" list="dl-yunit" maxlength="16" aria-label="A mért jel mértékegysége" placeholder="egység" />
+        </div>
+        <label class="row wide">
+          <span>Szorzó a fogyás oszlopára (átváltás vagy lépésköz)</span>
+          <input type="text" inputmode="decimal" id="imp-xfactor" value="1" />
+        </label>
+        <p class="hint" style="align-self: end">Pl. 0,001, ha a fájl µL-ben van, és cm³-t szeretnél. Ha a fogyást a sorszámból készítettük (0, 1, 2 …), ide a lépésköz kerül, pl. 0,5.</p>
+      </div>
+      <div class="preview-wrap"><table id="imp-preview" class="preview"></table></div>
+      <p id="imp-info" class="hint" aria-live="polite"></p>
+      <div class="dlg-actions">
+        <button id="imp-cancel">Mégse</button>
+        <button id="imp-ok" class="primary">Hozzáadás</button>
+      </div>
+    </dialog>
+
+    <!-- Diagram mentése -->
+    <dialog id="exp-dlg" class="wide" aria-labelledby="exp-title">
+      <h2 id="exp-title">Diagram mentése</h2>
+      <div class="exp-layout">
+        <div class="exp-controls">
+          <fieldset>
+            <legend>Szövegek</legend>
+            <label class="row wide"><span>Cím <label class="check inl"><input type="checkbox" id="ex-showtitle" /> mutassa</label></span><input type="text" id="ex-title" maxlength="120" /></label>
+            <label class="row wide"><span>Vízszintes tengely felirata</span><input type="text" id="ex-xlabel" maxlength="80" /></label>
+            <label class="row wide"><span>Függőleges tengely felirata</span><input type="text" id="ex-ylabel" maxlength="80" /></label>
+            <div class="two" data-need="eq">
+              <label class="row wide"><span>Ekvivalenciapont felirata</span><input type="text" id="ex-eqprefix" maxlength="30" placeholder="F{n} = " /></label>
+              <label class="row wide"><span>Tizedesjegyek</span>
+                <select id="ex-eqdec"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+              </label>
+            </div>
+            <p class="hint" data-need="eq">A {n} a görbe sorszámát jelenti: az 1. görbe F1, a 2. F2, a 3. F3. Egyetlen görbénél a szám elmarad. Szám nélkül is írhatsz: „Ve = ”.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Görbék</legend>
+            <div id="ex-series" class="ex-series"></div>
+            <label class="check" data-need="dashes"><input type="checkbox" id="ex-dashes" /> Eltérő vonalstílus (fekete-fehér nyomtatáshoz)</label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Mit mutasson</legend>
+            <label class="row wide"><span>Jelmagyarázat</span>
+              <select id="ex-legend">
+                <option value="none">Nincs</option>
+                <option value="tr">Jobb felül</option>
+                <option value="tl">Bal felül</option>
+                <option value="br">Jobb alul</option>
+                <option value="bl">Bal alul</option>
+                <option value="below">A diagram alatt</option>
+              </select>
+            </label>
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="ex-grid" /> Rács</label>
+              <label class="check"><input type="checkbox" id="ex-points" /> Mérési pontok</label>
+              <label class="check" data-need="fill"><input type="checkbox" id="ex-fill" /> Kitöltés a görbe alatt</label>
+              <label class="check" data-need="eq"><input type="checkbox" id="ex-eqlines" /> Ekvivalenciapont vonala</label>
+              <label class="check" data-need="eq"><input type="checkbox" id="ex-eqlabels" /> Ekvivalenciapont felirata</label>
+              <label class="check" data-need="dots"><input type="checkbox" id="ex-eqdots" /> Jelölő kör a görbén</label>
+              <label class="check" data-need="fit"><input type="checkbox" id="ex-fit" /> Illesztett egyenesek</label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Tengelyek tartománya (üresen automatikus)</legend>
+            <div class="range">
+              <span>Vízszintes</span>
+              <input type="text" inputmode="decimal" id="ex-xmin" placeholder="tól" aria-label="Vízszintes tengely kezdete" />
+              <input type="text" inputmode="decimal" id="ex-xmax" placeholder="ig" aria-label="Vízszintes tengely vége" />
+              <span>Függőleges</span>
+              <input type="text" inputmode="decimal" id="ex-ymin" placeholder="tól" aria-label="Függőleges tengely kezdete" />
+              <input type="text" inputmode="decimal" id="ex-ymax" placeholder="ig" aria-label="Függőleges tengely vége" />
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Méret és megjelenés</legend>
+            <label class="row wide"><span>Képméret</span>
+              <select id="ex-preset">
+                <option value="800x500">Kicsi, 800 × 500</option>
+                <option value="1200x750">Közepes, 1200 × 750</option>
+                <option value="1800x1100">Nagy, 1800 × 1100</option>
+                <option value="2400x1500">Nyomtatáshoz, 2400 × 1500</option>
+                <option value="custom">Egyedi</option>
+              </select>
+            </label>
+            <div class="range size">
+              <span>Szélesség × magasság (px)</span>
+              <input type="text" inputmode="numeric" id="ex-w" aria-label="Szélesség" />
+              <input type="text" inputmode="numeric" id="ex-h" aria-label="Magasság" />
+            </div>
+            <div class="two">
+              <label class="row wide"><span>Betűméret</span>
+                <select id="ex-font"><option value="11">Kicsi</option><option value="14">Közepes</option><option value="17">Nagy</option><option value="21">Nagyon nagy</option></select>
+              </label>
+              <label class="row wide"><span>Vonalvastagság</span>
+                <select id="ex-lw"><option value="1.5">Vékony</option><option value="2.5">Közepes</option><option value="4">Vastag</option><option value="6">Nagyon vastag</option></select>
+              </label>
+            </div>
+            <label class="row wide"><span>Háttér</span>
+              <select id="ex-bg"><option value="white">Fehér</option><option value="transparent">Átlátszó</option><option value="dark">Sötét</option></select>
+            </label>
+          </fieldset>
+        </div>
+
+        <div class="exp-preview">
+          <div class="exp-canvas-wrap"><canvas id="exp-canvas" width="10" height="10"></canvas></div>
+          <p id="exp-info" class="hint" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="dlg-actions">
+        <button id="exp-reset" style="margin-right: auto">Alaphelyzet</button>
+        <button id="exp-cancel">Mégse</button>
+        <button id="exp-ok" class="primary">Mentés PNG-ként…</button>
+      </div>
+    </dialog>
+
+    <datalist id="dl-xname"></datalist>
+    <datalist id="dl-xunit"></datalist>
+    <datalist id="dl-yname"></datalist>
+    <datalist id="dl-yunit"></datalist>
+    <datalist id="dl-sensor"></datalist>
+    <datalist id="dl-reaction"></datalist>
+    <datalist id="dl-sample"></datalist>
+    <datalist id="dl-titrant"></datalist>
+    <datalist id="dl-conc"></datalist>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
