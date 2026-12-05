@@ -19,6 +19,7 @@ export interface VLine {
   total: number; // hány görbe van a diagramon
   row: number; // egymás alá rendezett feliratokhoz
   y?: number; // ha ismert, a görbe ezen pontjára kör kerül
+  series: number; // melyik görbéhez (spec.series sorszám) tartozik: a mentett képen a szín és a vonalstílus ebből jön
 }
 
 export interface LineSeg {
@@ -27,6 +28,7 @@ export interface LineSeg {
   x2: number;
   y2: number;
   color: string;
+  series: number; // melyik görbéhez tartozik
 }
 
 export interface ChartSpec {
@@ -253,19 +255,67 @@ export function paintOverlays(u: uPlot, spec: ChartSpec, o: OverlayStyle): void 
     }
 
     if (o.labels) {
-      // felirat: tömör hátterű, színes szélű címke, hogy a görbe ne vágjon bele
       const text = o.label(l);
-      const pad = 5 * dpr;
-      const th = (o.fontSize + 5) * dpr;
-      const tw = ctx.measureText(text).width + 2 * pad;
-      const tx = x + 6 * dpr + tw > left + width ? x - 6 * dpr - tw : x + 6 * dpr; // ne lógjon ki jobbra
-      const ty = top + 6 * dpr + l.row * (th + 4 * dpr);
-      ctx.fillStyle = o.paper;
-      ctx.fillRect(tx, ty, tw, th);
-      ctx.fillStyle = l.color;
-      ctx.fillRect(tx, ty, 3 * dpr, th);
-      ctx.fillText(text, tx + pad + 2 * dpr, ty + th / 2 + dpr * 0.5);
+      const { w, h } = measureEqLabel(ctx, text, o, dpr);
+      const p = eqLabelOrigin(x, l.row, w, h, u.bbox, dpr);
+      drawEqLabel(ctx, text, p.x, p.y, w, h, l.color, o, dpr);
     }
   }
+  ctx.restore();
+}
+
+export interface LabelStyle {
+  font: string; // betűcsalád
+  fontSize: number; // CSS px
+  paper: string; // a címke háttere
+}
+
+/** A címke elején látszó vonalminta (a görbe színe és szaggatása); nélküle egy tömör színes csík jelzi a színt. */
+export interface LabelSwatch {
+  w: number; // a minta hossza
+  dash: number[]; // üres = folytonos
+  lw: number; // vonalvastagság
+}
+
+/** Az ekvivalenciapont-címke mérete (a megadott képpont-arány szerint: a vászon képpontjában). */
+export function measureEqLabel(ctx: CanvasRenderingContext2D, text: string, s: LabelStyle, dpr: number, sw?: LabelSwatch): { w: number; h: number } {
+  ctx.font = `600 ${s.fontSize * dpr}px ${s.font}`;
+  const extra = sw ? sw.w + 6 * dpr : 0; // a minta és a szöveg közti rés is
+  return { w: ctx.measureText(text).width + 10 * dpr + extra, h: (s.fontSize + 5) * dpr };
+}
+
+/** Az alapértelmezett hely: a függőleges vonal mellett, fent, egymás alatt; ne lógjon ki jobbra. */
+export function eqLabelOrigin(x: number, row: number, w: number, h: number, box: { left: number; top: number; width: number; height: number }, dpr: number): { x: number; y: number } {
+  const tx = x + 6 * dpr + w > box.left + box.width ? x - 6 * dpr - w : x + 6 * dpr;
+  const ty = box.top + 6 * dpr + row * (h + 4 * dpr);
+  return { x: tx, y: ty };
+}
+
+/** Címke: tömör hátterű, színes szélű, hogy a görbe ne vágjon bele. */
+export function drawEqLabel(ctx: CanvasRenderingContext2D, text: string, tx: number, ty: number, w: number, h: number, color: string, s: LabelStyle, dpr: number, sw?: LabelSwatch): void {
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.font = `600 ${s.fontSize * dpr}px ${s.font}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = s.paper;
+  ctx.fillRect(tx, ty, w, h);
+  ctx.fillStyle = color;
+  let textX = tx + 7 * dpr;
+  if (sw) {
+    // vonalminta: ugyanaz a szín és szaggatás, mint a görbén, hogy fekete-fehér nyomtatásban is azonosítható legyen
+    ctx.strokeStyle = color;
+    ctx.lineWidth = sw.lw * dpr;
+    ctx.setLineDash(sw.dash.map((d) => d * dpr));
+    ctx.beginPath();
+    ctx.moveTo(tx + 5 * dpr, ty + h / 2);
+    ctx.lineTo(tx + 5 * dpr + sw.w, ty + h / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    textX = tx + 5 * dpr + sw.w + 6 * dpr;
+  } else {
+    ctx.fillRect(tx, ty, 3 * dpr, h);
+  }
+  ctx.fillText(text, textX, ty + h / 2 + dpr * 0.5);
   ctx.restore();
 }

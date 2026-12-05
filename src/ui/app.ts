@@ -165,7 +165,7 @@ function buildSpec(group: Measurement[], eq: EqRow[]): ChartSpec {
     const row = n++;
     const mark = (x: number | null | undefined, y?: number | null) => {
       if (x == null) return;
-      vlines.push({ x, color: m.color, n: row + 1, total: 0, row, y: y ?? undefined });
+      vlines.push({ x, color: m.color, n: row + 1, total: 0, row, y: y ?? undefined, series: series.length - 1 });
       eq.push({ n: row + 1, name: m.name, color: m.color, v: x });
     };
     if (tab === 'curve') {
@@ -176,11 +176,11 @@ function buildSpec(group: Measurement[], eq: EqRow[]): ChartSpec {
         mark(cross.v, cross.y);
         if (l1 && seg1) {
           const x2 = Math.max(seg1.to, cross.v);
-          segs.push({ x1: seg1.from, y1: l1.slope * seg1.from + l1.intercept, x2, y2: l1.slope * x2 + l1.intercept, color: m.color });
+          segs.push({ x1: seg1.from, y1: l1.slope * seg1.from + l1.intercept, x2, y2: l1.slope * x2 + l1.intercept, color: m.color, series: series.length - 1 });
         }
         if (l2 && seg2) {
           const x1 = Math.min(seg2.from, cross.v);
-          segs.push({ x1, y1: l2.slope * x1 + l2.intercept, x2: seg2.to, y2: l2.slope * seg2.to + l2.intercept, color: m.color });
+          segs.push({ x1, y1: l2.slope * x1 + l2.intercept, x2: seg2.to, y2: l2.slope * seg2.to + l2.intercept, color: m.color, series: series.length - 1 });
         }
       }
     } else if (tab === 'd1') {
@@ -194,7 +194,7 @@ function buildSpec(group: Measurement[], eq: EqRow[]): ChartSpec {
       mark(a.gran.v, 0);
       const { fit, seg, v } = a.gran;
       if (fit && seg && v != null) {
-        segs.push({ x1: seg.from, y1: fit.slope * seg.from + fit.intercept, x2: v, y2: 0, color: m.color });
+        segs.push({ x1: seg.from, y1: fit.slope * seg.from + fit.intercept, x2: v, y2: 0, color: m.color, series: series.length - 1 });
       }
     }
   });

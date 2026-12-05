@@ -1,16 +1,28 @@
 // „Diagram mentése” párbeszéd: beállítások bal oldalt, élő előnézet jobb oldalt.
 // A stílusbeállítások (méret, betű, vonalvastagság, háttér, rács, ekvivalenciapont-felirat) megmaradnak a következő mentésig is.
+// Az ekvivalenciapont-feliratokat és a jelmagyarázatot az előnézeten egérrel (vagy ujjal) odébb lehet húzni; ez csak az éppen mentett diagramra érvényes.
 
 import type { ChartSpec } from './chart.ts';
 import { $, readNumber } from './dom.ts';
-import { MAX_SIDE, MIN_SIDE, defaultExportOptions, renderChartCanvas } from './exportChart.ts';
-import type { Background, ExportOptions, LegendPos } from './exportChart.ts';
+import { LEGEND_ID, MAX_SIDE, MIN_SIDE, composeChart, defaultExportOptions, moveLabel, moveLegend, renderChart } from './exportChart.ts';
+import type { Background, ChartRender, EqPlace, ExportOptions, LegendPos, PlacedLabel } from './exportChart.ts';
 
 const STORE = 'titragraf-export-2'; // új kulcs: az ekvivalenciapont alapfelirata megváltozott (Ve → F1, F2 …)
-type Saved = Pick<ExportOptions, 'width' | 'height' | 'fontSize' | 'lineWidth' | 'background' | 'grid' | 'eqPrefix' | 'eqDecimals'>;
+type Saved = Pick<ExportOptions, 'width' | 'height' | 'fontSize' | 'lineWidth' | 'background' | 'grid' | 'eqPrefix' | 'eqDecimals' | 'eqPlace'>;
 
 let wired = false;
-let session: { spec: ChartSpec; title: string; resolve: (o: ExportOptions | null) => void } | null = null;
+interface Session {
+  spec: ChartSpec;
+  title: string;
+  resolve: (o: ExportOptions | null) => void;
+  offsets: ExportOptions['eqOffsets']; // a húzással odébb tett feliratok
+  legendOffset: [number, number]; // a húzással odébb tett jelmagyarázat
+  render: ChartRender | null; // a legutóbb kirajzolt diagram (a feliratok nélkül)
+  opts: ExportOptions | null; // az ehhez használt beállítások
+  boxes: PlacedLabel[]; // a feliratok mostani helye az előnézeten
+}
+let session: Session | null = null;
+let drag: { i: number; gx: number; gy: number } | null = null;
 let timer = 0;
 let token = 0;
 
@@ -28,7 +40,7 @@ function loadSaved(): Partial<Saved> {
 }
 
 function save(o: ExportOptions): void {
-  const s: Saved = { width: o.width, height: o.height, fontSize: o.fontSize, lineWidth: o.lineWidth, background: o.background, grid: o.grid, eqPrefix: o.eqPrefix, eqDecimals: o.eqDecimals };
+  const s: Saved = { width: o.width, height: o.height, fontSize: o.fontSize, lineWidth: o.lineWidth, background: o.background, grid: o.grid, eqPrefix: o.eqPrefix, eqDecimals: o.eqDecimals, eqPlace: o.eqPlace };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {
@@ -54,6 +66,7 @@ function write(o: ExportOptions): void {
   inp('#ex-ylabel').value = o.yLabel;
   inp('#ex-eqprefix').value = o.eqPrefix;
   sel('#ex-eqdec').value = String(o.eqDecimals);
+  sel('#ex-eqplace').value = o.eqPlace;
   sel('#ex-legend').value = o.legend;
   inp('#ex-grid').checked = o.grid;
   inp('#ex-points').checked = o.points;
@@ -123,6 +136,9 @@ function read(): ExportOptions {
     fitLines: inp('#ex-fit').checked,
     eqPrefix: inp('#ex-eqprefix').value,
     eqDecimals: Math.min(4, Math.max(0, dec)),
+    eqPlace: pick<EqPlace>(sel('#ex-eqplace'), ['top', 'dot', 'out'], 'top'),
+    legendOffset: s.legendOffset,
+    eqOffsets: s.offsets,
     xMin: readNumber(inp('#ex-xmin').value),
     xMax: readNumber(inp('#ex-xmax').value),
     yMin: readNumber(inp('#ex-ymin').value),
@@ -142,17 +158,63 @@ async function preview(): Promise<void> {
   const o = read();
   const info = $('#exp-info');
   try {
-    const canvas = await renderChartCanvas(session.spec, o);
+    const render = await renderChart(session.spec, o);
     if (mine !== token || !session) return; // közben újabb beállítás érkezett
     const view = $<HTMLCanvasElement>('#exp-canvas');
-    view.width = canvas.width;
-    view.height = canvas.height;
-    view.getContext('2d')?.drawImage(canvas, 0, 0);
+    session.render = render;
+    session.opts = o;
+    session.boxes = composeChart(render, o, view).boxes;
     $('.exp-canvas-wrap').classList.toggle('checker', o.background === 'transparent');
-    info.textContent = `${canvas.width} × ${canvas.height} képpont`;
+    info.textContent = `${view.width} × ${view.height} képpont`;
   } catch (e) {
     if (mine === token) info.textContent = `Az előnézet nem készült el: ${e instanceof Error ? e.message : String(e)}`;
   }
+}
+
+/** Az előnézeten az egér képpontja a kép képpontjában. */
+function toImage(cv: HTMLCanvasElement, e: PointerEvent): { x: number; y: number } {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (cv.width / Math.max(1, r.width)), y: (e.clientY - r.top) * (cv.height / Math.max(1, r.height)) };
+}
+
+/** Melyik feliraton van a pont (a felül lévő a nyerő); a kép képpontjában egy kis ráhagyással. */
+function labelAt(p: { x: number; y: number }): PlacedLabel | undefined {
+  const m = 3;
+  return session?.boxes.slice().reverse().find((b) => p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m);
+}
+
+/** Az ekvivalenciapont-feliratok húzása az előnézeten. Húzás közben csak az alapkép + feliratok újrarajzolása fut, a diagramé nem. */
+function wireDrag(): void {
+  const cv = $<HTMLCanvasElement>('#exp-canvas');
+  cv.addEventListener('pointerdown', (e) => {
+    if (!session?.render || e.button !== 0) return;
+    const p = toImage(cv, e);
+    const hit = labelAt(p);
+    if (!hit) return;
+    drag = { i: hit.i, gx: p.x - hit.x, gy: p.y - hit.y };
+    cv.setPointerCapture(e.pointerId);
+    cv.style.cursor = 'grabbing';
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!session?.render || !session.opts) return;
+    const p = toImage(cv, e);
+    if (!drag) {
+      cv.style.cursor = labelAt(p) ? 'grab' : '';
+      return;
+    }
+    if (drag.i === LEGEND_ID) session.legendOffset = moveLegend(session.render, p.x - drag.gx, p.y - drag.gy) ?? session.legendOffset;
+    else moveLabel(session.render, session.offsets, drag.i, p.x - drag.gx, p.y - drag.gy);
+    session.boxes = composeChart(session.render, { ...session.opts, eqOffsets: session.offsets, legendOffset: session.legendOffset }, cv).boxes;
+  });
+  const end = (e: PointerEvent): void => {
+    if (!drag) return;
+    drag = null;
+    if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
+    cv.style.cursor = labelAt(toImage(cv, e)) ? 'grab' : '';
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
 }
 
 function wire(): void {
@@ -174,6 +236,8 @@ function wire(): void {
         inp('#ex-h').value = h;
       }
     }
+    if (t.id === 'ex-eqplace' && session) session.offsets = {}; // az eltolás az előző alaphelyhez képest volt értendő
+    if (t.id === 'ex-legend' && session) session.legendOffset = [0, 0]; // más sarok: az eltolás az új helyhez képest értendő
     if (t.id === 'ex-w' || t.id === 'ex-h') {
       inp('#ex-w').value = String(clampSide(readNumber(inp('#ex-w').value), 1200)); // a határokon belülre tesszük
       inp('#ex-h').value = String(clampSide(readNumber(inp('#ex-h').value), 750));
@@ -182,9 +246,18 @@ function wire(): void {
   });
   $('#exp-reset').addEventListener('click', () => {
     if (!session) return;
+    session.offsets = {};
+    session.legendOffset = [0, 0];
     write(defaultExportOptions(session.spec, session.title));
     schedule();
   });
+  $('#ex-eqreset').addEventListener('click', () => {
+    if (!session) return;
+    session.offsets = {};
+    session.legendOffset = [0, 0];
+    schedule();
+  });
+  wireDrag();
   $('#exp-cancel').addEventListener('click', () => dlg().close('cancel'));
   $('#exp-ok').addEventListener('click', () => dlg().close('ok'));
   // Enter a szövegmezőkben ne mentsen azonnal, csak frissítse az előnézetet
@@ -214,7 +287,8 @@ function wire(): void {
 export function askExport(spec: ChartSpec, title: string): Promise<ExportOptions | null> {
   wire();
   return new Promise((resolve) => {
-    session = { spec, title, resolve };
+    drag = null;
+    session = { spec, title, resolve, offsets: {}, legendOffset: [0, 0], render: null, opts: null, boxes: [] };
     const base = defaultExportOptions(spec, title);
     const saved = loadSaved();
     const o: ExportOptions = {
@@ -226,6 +300,7 @@ export function askExport(spec: ChartSpec, title: string): Promise<ExportOptions
       background: saved.background === 'transparent' || saved.background === 'dark' ? saved.background : base.background,
       grid: typeof saved.grid === 'boolean' ? saved.grid : base.grid,
       eqPrefix: typeof saved.eqPrefix === 'string' ? saved.eqPrefix.slice(0, 30) : base.eqPrefix,
+      eqPlace: saved.eqPlace === 'dot' || saved.eqPlace === 'out' ? saved.eqPlace : base.eqPlace,
       eqDecimals: typeof saved.eqDecimals === 'number' && saved.eqDecimals >= 0 && saved.eqDecimals <= 4 ? Math.round(saved.eqDecimals) : base.eqDecimals,
     };
     write(o);

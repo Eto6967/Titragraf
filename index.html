@@ -361,7 +361,11 @@
                 <select id="ex-eqdec"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
               </label>
             </div>
+            <label class="row wide" data-need="eq"><span>Ekvivalenciapont felirata helye</span>
+              <select id="ex-eqplace"><option value="top">A vonal tetején, egymás alatt</option><option value="dot">A görbén lévő jelölő kör mellett</option><option value="out">Szabad helyen, vonallal kihúzva</option></select>
+            </label>
             <p class="hint" data-need="eq">A {n} a görbe sorszámát jelenti: az 1. görbe F1, a 2. F2, a 3. F3. Egyetlen görbénél a szám elmarad. Szám nélkül is írhatsz: „Ve = ”.</p>
+            <p class="hint" data-need="eq">A feliratokat az előnézeten egérrel odébb húzhatod; ha nem a pont mellett vannak, vonal köti hozzá őket. A „Szabad helyen, vonallal kihúzva” módban a program magától olyan helyet keres, ahol nem takarják a görbét.</p>
           </fieldset>
 
           <fieldset>
@@ -382,6 +386,7 @@
                 <option value="below">A diagram alatt</option>
               </select>
             </label>
+            <p class="hint">A diagramon belüli jelmagyarázatot és az ekvivalenciapont-feliratokat az előnézeten egérrel odébb húzhatod. <button type="button" id="ex-eqreset">Húzott elemek visszaállítása</button></p>
             <div class="checks">
               <label class="check"><input type="checkbox" id="ex-grid" /> Rács</label>
               <label class="check"><input type="checkbox" id="ex-points" /> Mérési pontok</label>

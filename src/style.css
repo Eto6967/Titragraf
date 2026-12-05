@@ -1083,6 +1083,14 @@ dialog.wide {
   width: auto;
   height: auto;
   object-fit: contain;
+  touch-action: none; /* a feliratok húzása érintésre se görgessen */
+}
+
+#ex-eqreset {
+  display: block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  font-size: 0.92em;
 }
 
 /* ≤900px tényleges szélesség (a JS állítja be a .w900 osztályt, így a CSS-nagyítás is számít) */
