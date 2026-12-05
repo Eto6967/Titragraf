@@ -53,8 +53,6 @@ git tag v0.6.1
 git push origin v0.6.1
 ```
 
-A VirusTotal-szkenneléshez a repó Settings, Secrets and variables, Actions oldalán kell egy `VT_API_KEY` nevű titok (a virustotal.com API-kulcsa). Nélküle a szkennelés kimarad.
-
 Helyi fejlesztéshez Node.js 22, Rust és a [Tauri előfeltételei](https://v2.tauri.app/start/prerequisites/) szükségesek:
 
 ```bash
