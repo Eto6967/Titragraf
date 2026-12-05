@@ -1,0 +1,134 @@
+# A Windowsos telepítő építése és közzététele a GitHub gépein, így a saját gépre NEM kell Rust, Node vagy bármi más.
+#
+# AUTOMATIKUS: minden feltöltés (push) a main ágra elindítja az építést. Ha sikerül, a Releases oldalon
+# megjelenik/frissül a "Legújabb telepítő" kiadás a Titragraf-Setup.exe fájllal, és a README letöltőgombja
+# (releases/latest/download/Titragraf-Setup.exe) mindig ezt adja. Nem kell hozzá címkét tenned.
+# Névvel ellátott verziót is kiadhatsz: `git tag v0.6.1 && git push origin v0.6.1`.
+# Kézi indítás: Actions → "Telepítő építése" → Run workflow.
+#
+# A telepítőt a VirusTotalra is beküldi, a találati linkeket a kiadás leírásába írja. Ehhez egyszeri beállítás kell:
+# Settings → Secrets and variables → Actions → New repository secret, neve VT_API_KEY, értéke a virustotal.com
+# fiókod API-kulcsa (ingyenes fiókkal is megy). Kulcs nélkül ez a lépés kimarad, minden más lefut.
+#
+# A telepítő offline: a WebView2-t is tartalmazza (src-tauri/tauri.conf.json: offlineInstaller).
+name: Telepítő építése
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'examples/**'] # csak szöveg módosítása nem indít új építést
+    tags: ['v*']
+
+# Egyszerre egy futás megy; a közben érkező feltöltések közül csak a legújabb vár sorára.
+# (A futó építést nem szakítjuk meg, nehogy a kiadás cseréje félbemaradjon.)
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm install
+      - run: npm test
+
+      - name: Telepítő építése
+        shell: bash
+        run: npm run tauri build -- --bundles nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Titragraf-Setup
+          path: src-tauri/target/release/bundle/nsis/*.exe
+
+  release:
+    name: Kiadás
+    needs: build
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write # a Release létrehozásához
+    env:
+      VT_KEY: ${{ secrets.VT_API_KEY }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Titragraf-Setup
+          path: artifacts
+
+      - name: Telepítő előkészítése és ellenőrző összeg
+        run: |
+          mkdir release
+          ls -l artifacts
+          # Fix fájlnév, hogy a letöltőlink mindig a legújabb kiadásra mutasson.
+          cp artifacts/*.exe release/Titragraf-Setup.exe
+          cd release
+          sha256sum Titragraf-Setup.exe > SHA256SUMS.txt
+          ls -l
+          cat SHA256SUMS.txt
+
+      - name: VirusTotal-szkennelés
+        id: vt
+        if: ${{ env.VT_KEY != '' }}
+        uses: crazy-max/ghaction-virustotal@v4
+        with:
+          vt_api_key: ${{ env.VT_KEY }}
+          request_rate: 4 # az ingyenes API percenként 4 kérést enged
+          files: |
+            ./release/Titragraf-Setup.exe
+
+      - name: Kiadás leírása
+        env:
+          ANALYSIS: ${{ steps.vt.outputs.analysis }}
+        run: |
+          {
+            echo "Épült a \`${GITHUB_SHA::7}\` változatból ($(date -u +'%Y.%m.%d. %H:%M') UTC)."
+            echo
+            echo "## Letöltés"
+            echo
+            echo "Töltsd le a **Titragraf-Setup.exe** fájlt, és indítsd el. Nem kell hozzá semmi más, internet sem: a telepítő mindent tartalmaz."
+            echo
+            echo "## Ellenőrzés"
+            echo
+            echo "A telepítő a GitHub saját gépén, a forráskódból épült (lásd az Actions naplót). Az ellenőrző összeg a \`SHA256SUMS.txt\` fájlban van."
+            if [ -n "$ANALYSIS" ]; then
+              echo
+              echo "**VirusTotal-elemzés** (a találatok a szkennelés befejezése után néhány percen belül megjelennek):"
+              echo
+              IFS=',' read -ra ITEMS <<< "$ANALYSIS"
+              for kv in "${ITEMS[@]}"; do
+                f=$(basename "${kv%%=*}")
+                id="${kv#*=}"
+                echo "- [$f](https://www.virustotal.com/gui/file-analysis/$id)"
+              done
+            fi
+          } > notes.md
+          cat notes.md
+
+      - name: Kiadás közzététele
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # Névvel ellátott verzió (pl. v0.6.1)
+            gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+            gh release create "$GITHUB_REF_NAME" release/* --title "Titragraf $GITHUB_REF_NAME" --notes-file notes.md --latest
+          else
+            # Feltöltés a main ágra: a "latest" kiadást minden alkalommal újra létrehozzuk a friss telepítővel
+            gh release delete latest --cleanup-tag --yes 2>/dev/null || true
+            gh release create latest release/* --target "$GITHUB_SHA" --title "Legújabb telepítő" --notes-file notes.md --latest
+          fi
